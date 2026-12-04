@@ -27,9 +27,7 @@ instalação está no README principal.
   subagentes dela, e mostra `🏢 Valentina precisa de você em loja-virtual` ou
   `🏢 2 precisam de você: Valentina (loja-virtual), Elias (app-mobile)` (até 3 nomes, depois "e mais N").
   Ninguém esperando ou Habblaud fora do ar: a linha some; fora do ar, as perguntas passam a ser a cada 30 s até
-  ele voltar. Só em sessões que desenham (no `claude -p` não pergunta nada). Os textos do mod seguem o idioma
-  do servidor (campo `locale` do resumo); antes da primeira resposta, o do ambiente (`HABBLAUD_LANG`, `LC_ALL`,
-  `LC_MESSAGES`, `LANG`, sem contar o inglês do sistema), senão o português.
+  ele voltar. Só em sessões que desenham (no `claude -p` não pergunta nada).
 - **`/habblaud`:** resumo do escritório inteiro, respondido pelo próprio mod (não chama o modelo, não gasta uso):
 
   ```
@@ -41,6 +39,9 @@ instalação está no README principal.
 
   Fora do ar: `O Habblaud não respondeu em http://localhost:4747. Para subir: npm run docker:up na pasta do Habblaud.`
 
+Idioma dos avisos e do `/habblaud`: `HABBLAUD_LANG` no ambiente do Claude Code (`en`, `es`, `fr` ou `pt-BR`;
+sem configuração, português). O motivo da espera vem do servidor e segue o idioma dele.
+
 ### O que ele acessa
 
 Saída de `claude plugin validate --strict mod/habblaud` (a análise estática que o Claude Code faz antes de
@@ -51,11 +52,11 @@ carregar o módulo; nada fora desta lista é chamado):
 ❯ ./register.ts answers its own command: command.run{command=habblaud}
 ❯ ./register.ts calls: $.clock.after (via askHabblaud), $.clock.every (via schedule), $.clock.now (via writeUsage), $.command.register, $.env.get (via readEnv), $.fs.write (via writeUsage), $.http.fetch (via askHabblaud), $.session.id (via poll), $.session.surfaces (via poll), $.session.usage, $.ui.status (via setStatus)
 ❯ ./register.ts env writes: nothing
-❯ ./register.ts env reads: CLAUDE_CONFIG_DIR, HABBLAUD_PORT, HABBLAUD_USAGE_DIR, HOME, USERPROFILE
+❯ ./register.ts env reads: CLAUDE_CONFIG_DIR, HABBLAUD_LANG, HABBLAUD_PORT, HABBLAUD_USAGE_DIR, HOME, USERPROFILE
 ```
 
 Em palavras: só observa (nenhum hook decide nada: não aprova ferramentas, não muda prompts, não lê mensagens),
-grava um único arquivo (o de uso), fala só com `127.0.0.1` e lê cinco variáveis de ambiente. `$.clock.after` é o
+grava um único arquivo (o de uso), fala só com `127.0.0.1` e lê seis variáveis de ambiente. `$.clock.after` é o
 prazo de 2 s de cada pergunta ao Habblaud (`$.http.fetch` não aceita AbortSignal).
 
 ## `habblaud-permissoes` — responder permissões pelo escritório
@@ -87,7 +88,7 @@ esquema do `hooks.json`).
   `POST http://127.0.0.1:<HABBLAUD_PORT ou 4747>/api/mod/inbox` com `{session, account}`. A pergunta também marca a
   sessão como presente: é ela que mostra, na página, a caixa de mensagem do agente (sem o plugin, a página dá a dica
   de instalar). Fora do ar, ou respondendo outra coisa (403 com as mensagens desligadas, 404 numa versão sem a
-  rota), passa a perguntar a cada 5 s até ele voltar.
+  rota), passa a perguntar a cada 30 s até ele voltar.
 - **Entrega:** cada mensagem, na ordem, vai por `$.prompt.submit({ text, asUser: true })`. O modelo lê o texto como
   seu, sem o "The habblaud-mensagens plugin sent a message" (o registro da sessão ainda diz que veio do plugin), e o
   texto vai exatamente como foi digitado. Com a sessão no meio de um turno, o Claude Code guarda o prompt e o roda

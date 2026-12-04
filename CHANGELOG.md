@@ -17,6 +17,32 @@ do meio (0.**3**.0).
   sem gastar tokens.
 - **Novo agente: tirar um projeto da lista.** O × que aparece ao passar o mouse num cartão de projeto tira a pasta da
   lista (útil para pastas de uma vez só). Ela volta sozinha se houver uma sessão nova nela.
+- **Habblaud como serviço de usuário no Linux e no WSL (`npm run service:install`).** O escritório sobe com a sessão, sem
+  terminal aberto. O instalador grava `~/.config/systemd/user/habblaud.service` com o `node`, a pasta e o `PATH` da
+  máquina de quem instala (sem caminhos fixos), liga o serviço e não roda o build: antes, `npm run build`. Também há
+  `service:uninstall` e `service:status`. Não mexe em unidade feita à mão sem `--force`. Para subir no boot sem login,
+  rode `loginctl enable-linger $USER`; o instalador só avisa.
+### Corrigido
+
+- **A conversa reaberta volta com o mesmo visual.** A aparência sorteada vinha do processo, então `claude --resume`
+  (ou fechar e abrir a sessão) trazia o nome de volta, mas com outra cara. Agora a aparência fica guardada com o nome
+  da sessão em `names.json`, inclusive a escolhida no editor, que não se perde quando outro agente da sala salva o dele.
+- **A sessão não perde mais o próprio nome por causa de um personagem que ela mesma salvou noutra sala** (ex.: num
+  worktree apagado depois). No reinício, o nome dela contava como ocupado e ela voltava com outro nome e sem o visual;
+  agora o personagem de uma sala nunca bloqueia a dona dele, e um nome trocado por conflito mantém a aparência.
+### Adicionado
+
+- **Salas com o título da sessão (opcional).** Com `HABBLAUD_ROOM_TITLES=1`, cada sala usa o título da sessão do
+  agente principal (o mesmo da lista lateral) em vez do nome da pasta, o que ajuda nas sessões sem projeto, cujas
+  pastas têm nomes como `scratch-2026-10-18-ddf245`. O nome dado em Renomear continua valendo, e sem título a sala
+  mantém o nome da pasta. Desligado por padrão.
+### Corrigido
+
+- **Contagem regressiva no idioma escolhido.** Em inglês, espanhol e francês, a contagem até o reinício do uso (e as
+  outras contagens regressivas) saía com o "em" em português ("resets at 18:50 (em 3 h 52 min)"); em francês, as
+  durações de dias usavam "d" no lugar de "j".
+### Adicionado
+
 - **Salas comuns compactas:** em **Configurações › Escritório › Salas comuns**, a opção **Compactas** troca os
   banheiros, a copa e o lounge por um lounge só, com copa (cafeteiras, bebedouro, máquina de lanches, mesinhas, sofá e
   TV), ao lado da recepção. O núcleo passa a ocupar uma coluna em vez de duas, e as salas de projeto começam mais
@@ -34,6 +60,7 @@ do meio (0.**3**.0).
 - **`npm run agents:stop`:** encerra os agentes em segundo plano que o Habblaud abriu (anotados em
   `~/.habblaud/launched.json`) com `claude stop`; a conversa fica guardada. Sessões abertas à mão não são tocadas.
 - Com a gravação desligada (`HABBLAUD_TIMELINE=0`), o botão **Timelapse** e a tecla `L` somem.
+### Adicionado
 
 - **Estado da sala na placa e na luz:** a faixa à esquerda da placa de cada sala de projeto passa a mostrar o estado
   (no lugar da cor do tema): verde quando alguém trabalha, laranja piscando quando alguém precisa de você e cinza
@@ -75,6 +102,118 @@ do meio (0.**3**.0).
 
 - **Lista de salas: a sala e o agente do terminal aberto ficam destacados.** Com a janela de terminal aberta, o cartão
   do projeto ganha uma borda na cor de destaque e a linha do agente fica tingida, para saber de relance onde se está.
+### Adicionado
+
+- **Cidade dos projetos.** Um botão novo na barra do topo mostra uma rua em pixel art com um prédio por projeto
+  aberto no escritório, numa rua por disco (C:, D:). Os worktrees entram no prédio do projeto, os andares crescem
+  com os commits do git e cada janela acesa é uma sessão. Clicar num prédio deixa no escritório só as salas daquele
+  projeto; o selo “Prédio” na barra volta a mostrar todos.
+### Corrigido
+
+- **Configurações: os botões das categorias de som (Avisos, Teclado, Elevador, Rodas) voltam a ter o texto
+  centralizado.** O texto ficava encostado à esquerda.
+### Corrigido
+
+- **Ajuda: a seção “Controles” ocupa a largura toda.** Ficava só na coluna da esquerda, com a da direita vazia.
+### Adicionado
+
+- **O cartão “Pede permissão” explica em linguagem simples o que o agente quer fazer, com um selo de risco.** Quem
+  aprova pelo escritório nem sempre é programador: em vez de só `Write`, o caminho e o diff, o cartão agora diz “O
+  agente quer gravar o arquivo estado.json no caderno interno do Claude Code (~/.claude).”, “O agente quer copiar o
+  arquivo consultas.sql para a pasta docs do projeto salesshark.” ou “O agente quer apagar a pasta dist e tudo que
+  há dentro, na pasta do projeto loja.”, com **Risco baixo** (verde), **médio** (amarelo) ou **alto** (vermelho) e o
+  porquê. Caminhos viram lugares (“na pasta do projeto X”, “na sua Área de Trabalho”, “nas suas chaves e senhas”);
+  num comando com várias partes vale o pior risco; a `description` do agente aparece junto (“O agente descreve: …”,
+  com o verbo traduzido quando vem em inglês). Tudo por regras, sem modelo de IA (`shared/explain.ts`), também nos
+  pedidos do Codex e no modo demonstração. O nome técnico, o caminho e o comando/diff ficam recolhidos em
+  **Detalhes técnicos** (um clique abre); nas perguntas do `AskUserQuestion` nada muda, e um servidor antigo (sem a
+  explicação) mostra o cartão como antes.
+- **`HABBLAUD_EXPLICAR=claude` (opcional, desligado por padrão):** o servidor pede ao Claude Code deste computador
+  (`claude -p --model haiku`, sem hooks, plugins nem sessão gravada; tempo limite de 8 s; cache por pedido) uma frase
+  melhor para cada pedido, por cima da explicação automática. Usa o plano de quem roda o Habblaud; o risco nunca
+  muda.
+### Alterado
+
+- **Terminal mais compacto:** a entrada das ferramentas (comando, diff, código) e a saída sem erro ficam recolhidas;
+  aparecem o título e o "… +N linhas", que abre num clique (a busca abre sozinha o trecho achado). Saída de até 2
+  linhas curtas continua à vista, e a saída com erro mostra as 6 primeiras linhas. A conversa fica cerca de 60% mais
+  curta.
+### Alterado
+
+- **Terminal pronto para escrever:** ao abrir o terminal de um agente, ao maximizar e ao restaurar (botão ou duplo
+  clique na barra), o foco vai para a caixa de mensagem. Com a sessão encerrada ou sem caixa de mensagem, o foco
+  continua na conversa, como antes.
+### Corrigido
+
+- **Entregas: o avatar e o nome do agente continuam depois que ele sai do escritório.** A entrega só achava o agente
+  enquanto ele estava aberto; encerrado, o cartão caía para a inicial e o título da sessão. Agora o servidor guarda o
+  último nome e aparência de cada sessão e manda na entrega (só em memória: some ao reiniciar o servidor).
+### Alterado
+
+- **Histórico: sessões de teste ficam de fora.** Sessão já encerrada que rodou numa pasta temporária (`/tmp`, ou a do
+  sistema) ou que não tem nenhuma instrução sua (nem título, nem primeiro pedido) não aparece mais na lista. Vale para
+  todas as ferramentas; sessão aberta no escritório aparece sempre.
+### Alterado
+
+- **Escritório:** móveis do prédio e árvores, cercas e flores do lado de fora são pintados uma vez e reaproveitados
+  a cada quadro, em vez de desenhados um a um: 72,8% → 58,5% de CPU a 30 quadros por segundo (medido com GPU).
+### Corrigido
+
+- **Cache de sprites sem engasgo ao encher:** quando um cache de sprites (personagens, móveis, pisos, avatares) enche,
+  ele agora descarta só a quarta parte mais antiga, em vez de zerar tudo e regenerar a tela toda de uma vez.
+### Adicionado
+
+- **O nome do personagem de um subagente vem do tipo da chamada.** Um subagente disparado como
+  `code-reviewer` aparece no escritório como "Code Reviewer", em vez de um nome sorteado sem relação com
+  o que ele faz. Dois do mesmo tipo ao mesmo tempo ficam "Revisor" e "Revisor 2", pela mesma regra de
+  sufixo que o sorteio já usava, e o nome derivado não rouba um nome em uso. Sem tipo na chamada (e no
+  `workflow-subagent`, que é interno), continua o sorteio de sempre.
+### Corrigido
+
+- **Com o Habblaud fechado, uma pergunta do agente deixava de poder ser respondida pela página, para sempre.** O
+  pedido do hook era recusado quando nenhuma página estava aberta, e o hook saía na hora: abrir a página depois já
+  não servia de nada, porque não havia pedido nenhum. Agora, quando o acesso remoto tem `permissions` liberado (a
+  resposta pode chegar depois, pelo celular), o pedido é registado e espera. O que o larga continua a ser o prazo que
+  o hook pediu (`HABBLAUD_PERMISSION_TIMEOUT`, 5 min por omissão) ou o hook ter morrido.
+- **Uma pergunta com mais partes do que o escritório mostra dizia a coisa errada.** Sugeria instalar um plugin que já
+  estava instalado; agora diz «esta pergunta só se responde no terminal», com as contas das duas.
+### Corrigido
+
+- **Entregas: o cache dos arquivos deixou de expulsar tudo depois de algumas leituras.** Duas leituras do mesmo
+  arquivo ao mesmo tempo (duas abas, ou a mesma imagem em dois lugares) somavam os bytes dele duas vezes no total do
+  cache, sem devolver os da entrada substituída. O total passava do teto de 80 MB sem o cache ter 80 MB e, a partir
+  daí, cada leitura nova descartava os arquivos antigos: a mesma entrega era lida do disco (ou pedida ao auxiliar do
+  computador) outra vez a cada clique. Agora quem remove uma entrada devolve os bytes dela, e o total é sempre a soma
+  real do que está guardado.
+
+### Alterado
+
+- **Página abre mais leve:** o player do timelapse e a janela do Habblaud World passam a ser baixados só quando usados
+  (o timelapse na primeira abertura; a janela do World quando o servidor do mundo está configurado ou ao abri-la).
+  O pedaço principal do client (`app-*.js`) caiu de 718.878 bytes (236.489 com gzip) para 524.796 (173.383 com gzip); somando todo o JS carregado
+  na abertura da página, de 827.223 (277.827 com gzip) para 769.582 (261.916 com gzip).
+
+## [1.0.4] - 2026-12-04
+
+### Corrigido
+
+- **Codex no Windows: os hooks do Habblaud passam a rodar.** O `npm run codex:install` gravava o comando do hook com
+  aspas simples, como num shell POSIX, mas no Windows o Codex roda os hooks pelo PowerShell (ou pelo `cmd.exe`), e
+  nenhum dos dois entende aspas simples: os hooks falhavam em silêncio, e o Codex aparecia no escritório com atraso e
+  sem avisar quando precisava de você. No Windows o comando agora é `node "<caminho do hook>"`, que roda no PowerShell
+  e no cmd (precisa de um Node 22+ no PATH); rode `npm run codex:install` de novo e aprove os hooks em `/hooks`. — [#275](https://github.com/marmottajr/habblaud/pull/275) (@pedwill57-sudo)
+- **Segurança: pedidos que mudam o escritório só são aceitos da própria página do Habblaud.** Uma página aberta em
+  outra porta do computador (por exemplo, `http://localhost:8080`) não consegue mais mandar mensagens, permissões ou
+  novo agente ao Habblaud rodando em `http://localhost:4747`: só a página servida pelo próprio Habblaud passa. Antes o
+  guard de Origin conferia só o protocolo e o hostname (`http://localhost`), e qualquer porta do localhost era aceita;
+  agora a porta também precisa bater. — [#187](https://github.com/marmottajr/habblaud/pull/187) (@andersonrfsilva)
+- **Segurança: acesso remoto — lista de tokens encerrados ilegível invalida as sessões anteriores (falha fechada); erro no aviso de versão nova não derruba o servidor.** — [#188](https://github.com/marmottajr/habblaud/pull/188) (@andersonrfsilva)
+- **Segurança: o cabeçalho Host com porta fora do intervalo (0 ou acima de 65535) passa a ser recusado.** — [#270](https://github.com/marmottajr/habblaud/pull/270) (@edu-lara)
+
+### Interno
+
+- **Testes: o teste do tema do uplink não depende mais da data** (o CI voltou a ficar verde). — [#264](https://github.com/marmottajr/habblaud/pull/264) (@diegotimoteo)
+- **Docker: imagem base node:24-alpine atualizada.** — [#166](https://github.com/marmottajr/habblaud/pull/166) (@dependabot)
 
 ## [1.0.3] - 2026-10-16
 
@@ -287,6 +426,21 @@ idiomas.
   `docs/screenshots/world-predio.png`, `world-enviado.png`, `world-cidade.png`, `world-cartao.png`, `world-visita.png`,
   `world-visita-painel.png`, `world-social.png` e `world-praca.png`.
 
+### Corrigido
+
+- Uma sessão que morreu sem limpar o registro (crash, terminal fechado, reinício do computador) não deixa mais uma
+  sala com o agente parado quando o PID dela é reaproveitado por outro processo (no Windows, muitas vezes um
+  `svchost`): o Habblaud confere o início real do processo contra o do registro.
+- Em inglês, espanhol e francês, trechos que ficavam em português passam a ser traduzidos: a contagem regressiva dos
+  cartões de uso ("em 4 h"), a dica dos itens do feed, o ranking das maiores esperas em "Meu dia", os contadores
+  filtrados do histórico de sessões e da lista de subagentes e o "com" / "e" das rodas da vida social.
+- O mod do Claude Code fala o idioma de `HABBLAUD_LANG` (no ambiente do Claude Code): o aviso embaixo do prompt, o
+  `/habblaud` e as mensagens de fora do ar. Sem a variável, continua em português.
+### Mudado
+
+- Com uma conta só do Claude Code (e sem atalho no shell), ela se chama **Claude Code**, como a do Codex se chama
+  Codex, no lugar de "Conta A". Com várias contas, continua "Conta <atalho>"; `HABBLAUD_ACCOUNTS` continua mandando.
+
 ## [0.11.0] - 2026-10-13
 
 Para atualizar: `git pull` e `npm run docker:up` (ele também atualiza o mod do Habblaud nas contas). O acesso pelo
@@ -336,6 +490,9 @@ celular é opcional e fica desligado até você rodar `npm run remote:setup`; o 
 
 ### Corrigido
 
+- Sessão que troca de worktree (ou de pasta) no meio do caminho continua aparecendo como é: o agente e os
+  subagentes mudam para a sala nova e a atividade segue. Antes, o escritório congelava na sala antiga, sem atividade
+  nem subagentes, até reiniciar o Habblaud.
 - Celular: tocar num campo de texto não dá mais zoom (o Safari do iPhone amplia campos com letra menor que 16 px).
 - No timelapse, os avisos do canto ficam acima da barra de reprodução, em vez de cobrir a linha do tempo e os botões.
 - Com muitas contas ou a janela estreita, os cartões de uso vão para uma segunda linha da barra superior, em vez de
@@ -642,7 +799,8 @@ Primeira versão publicada.
   Subagentes chegam, trabalham e entregam ao principal. Mostra as duas contas, com o uso de 5 horas e semanal de
   cada uma (tap de statusline), além de feed de atividade, avisos e modo demonstração. Roda no Node ou no Docker local.
 
-[Não lançado]: https://github.com/marmottajr/habblaud/compare/v1.0.3...HEAD
+[Não lançado]: https://github.com/marmottajr/habblaud/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/marmottajr/habblaud/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/marmottajr/habblaud/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/marmottajr/habblaud/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/marmottajr/habblaud/compare/v1.0.0...v1.0.1

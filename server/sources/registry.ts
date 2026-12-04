@@ -13,7 +13,7 @@ export interface RegistryEntry {
   sessionId: string;
   cwd: string;
   startedAt?: number;
-  /** Início exato do processo (FILETIME no Windows), para notar um PID reaproveitado. */
+  /** Início exato do processo (FILETIME no Windows), para notar PID reaproveitado. */
   procStart?: string;
   version?: string;
   kind?: string;
@@ -120,56 +120,47 @@ interface Cached {
   entry: RegistryEntry | undefined;
 }
 
-/** Conferência de identidade de um PID: false = outro processo herdou o PID de uma sessão morta. */
-interface Identity {
-  key: string;
-  same?: boolean;
-  checkedAt: number;
-}
-
-const RECHECK_MS = 5 * 60_000;
-
 export class RegistryReader {
   private cache = new Map<string, Cached>();
   private readonly sessionsDir: string;
   private readonly isAlive: (pid: number) => boolean;
-  private readonly identify?: (pid: number) => Promise<ProcInfo | undefined>;
-  private identities = new Map<string, Identity>();
+  private readonly readProc?: (pid: number) => Promise<ProcInfo | undefined>;
+  /** `<pid>:<início>` -> o PID ainda é o processo que gravou o registro? (false é definitivo) */
+  private readonly same = new Map<string, boolean>();
 
   constructor(
     readonly configDir: string,
     private readonly opts: {
       checkPid: boolean;
       isAlive?: (pid: number) => boolean;
-      identify?: (pid: number) => Promise<ProcInfo | undefined>;
-      now?: () => number;
+      readProc?: (pid: number) => Promise<ProcInfo | undefined>;
     },
   ) {
     this.sessionsDir = join(configDir, 'sessions');
     this.isAlive = opts.isAlive ?? pidAlive;
-    // PIDs falsos (testes com isAlive injetado) não passam pelo sistema.
-    this.identify = opts.identify ?? (opts.isAlive ? undefined : readProcInfo);
+    // Com isAlive de teste e sem readProc, não consulta o sistema operacional.
+    this.readProc = opts.readProc ?? (opts.isAlive ? undefined : readProcInfo);
   }
 
-  /** PID vivo mas de outro programa (registro que sobrou de um crash ou reinício)? Confere em segundo plano. */
-  private reused(file: string, e: RegistryEntry): boolean {
-    if (!this.identify) return false;
-    const key = `${e.pid}:${e.procStart ?? e.startedAt ?? ''}`;
-    const now = (this.opts.now ?? Date.now)();
-    let id = this.identities.get(file);
-    if (id?.key !== key) id = undefined;
-    if (!id || (id.same === true && now - id.checkedAt > RECHECK_MS)) {
-      const next: Identity = { key, same: id?.same, checkedAt: now };
-      this.identities.set(file, next);
-      void this.identify(e.pid).then(
-        (info) => {
-          if (info) next.same = sameProcess(e, info);
-        },
+  /**
+   * O processo do registro está vivo? Um registro que sobrou de um crash ou reboot pode apontar para um PID
+   * reaproveitado por outro processo: confere o início real uma vez por sessão (em segundo plano; até a resposta
+   * vale o PID) e, depois que o processo morreu, o registro não volta mais.
+   */
+  private alive(e: RegistryEntry, key: string): boolean {
+    if (!this.isAlive(e.pid)) {
+      this.same.set(key, false);
+      return false;
+    }
+    const known = this.same.get(key);
+    if (known === undefined && this.readProc) {
+      this.same.set(key, true);
+      void this.readProc(e.pid).then(
+        (info) => info && this.same.set(key, sameProcess(e, info)),
         () => undefined,
       );
-      id = next;
     }
-    return id.same === false;
+    return known !== false;
   }
 
   poll(): RegistryPoll {
@@ -182,6 +173,7 @@ export class RegistryReader {
       return { entries: [], ok: false, error: code === 'ENOENT' ? tr('pasta sessions/ não encontrada') : tr('sessions/ ilegível ({0})', [code ?? tr('erro')]) };
     }
     const seen = new Set<string>();
+    const keys = new Set<string>();
     const entries: RegistryEntry[] = [];
     for (const name of names) {
       if (!name.endsWith('.json')) continue;
@@ -208,11 +200,13 @@ export class RegistryReader {
       }
       const e = cached.entry;
       if (!e) continue;
-      if (this.opts.checkPid && (!this.isAlive(e.pid) || this.reused(file, e))) continue;
+      const key = `${e.pid}:${e.procStart ?? e.startedAt ?? ''}`;
+      keys.add(key);
+      if (this.opts.checkPid && !this.alive(e, key)) continue;
       entries.push(e);
     }
     for (const file of [...this.cache.keys()]) if (!seen.has(file)) this.cache.delete(file);
-    for (const file of [...this.identities.keys()]) if (!seen.has(file)) this.identities.delete(file);
+    for (const key of [...this.same.keys()]) if (!keys.has(key)) this.same.delete(key);
     return { entries, ok: true };
   }
 }
